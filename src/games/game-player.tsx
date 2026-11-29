@@ -13,7 +13,7 @@ import ExitGameDialog from "./game-exit";
 import { detectWebKitPlatform, exitFullscreen, getUserProfile, hideCursor, isFullScreen, lockKeyboard, lockPointer, requestFullscreen, showDefaultCursor, showWaitCursor, type WebKitPlatform } from "./game-player-helpers";
 import ResumeGameDialog from "./game-resume";
 import SafariWarningDialog from "./safari-warning";
-import ServerErrorDialog from "./server-error";
+import ServerErrorDialog, { isServerErrorCode } from "./server-error";
 
 
 type GameSession = {
@@ -42,7 +42,7 @@ export function GamePlayer(gameDetails: GameReleaseDetailsProps) {
   const [showExitGameDialog, setShowExitGameDialog] = useState(false);
   const [showLoadingMsg, setShowLoadingMsg] = useState(false);
   const [safariWarningPlatform, setSafariWarningPlatform] = useState<WebKitPlatform | null>(null);
-  const [showServerErrorDialog, setShowServerErrorDialog] = useState(false);
+  const [serverErrorCode, setServerErrorCode] = useState<number | null>(null);
 
   const videoElementRef = useRef<React.ElementRef<'video'>>(null);
   const gamePlayerContainerRef = useRef<React.ElementRef<'div'>>(null);
@@ -170,14 +170,15 @@ export function GamePlayer(gameDetails: GameReleaseDetailsProps) {
           description: errEvent.error.message,
         });
         exitReason.current = 'error';
-        if (errEvent.error.code === 1409) {
-          console.error(`[GamePlayer] server error 1409: service unavailable`);
+        const { code } = errEvent.error;
+        if (isServerErrorCode(code)) {
+          console.error(`[GamePlayer] server error ${code}`);
           serverErrorOccurred.current = true;
           exitFullscreen();
           setShowLoadingMsg(false);
           showDefaultCursor();
           setShowPlayButton(true);
-          setShowServerErrorDialog(true);
+          setServerErrorCode(code);
         }
       },
 
@@ -527,13 +528,14 @@ export function GamePlayer(gameDetails: GameReleaseDetailsProps) {
             setSafariWarningPlatform(null);
           }} />}
 
-      {showServerErrorDialog &&
+      {serverErrorCode !== null &&
         <ServerErrorDialog
+          code={serverErrorCode}
           disablePortal={isFullScreen()} // otherwise dialog is not visible in the fullscreen mode
           onClose={function (): void {
             console.log("[GamePlayer] ServerErrorDialog: close");
             serverErrorOccurred.current = false;
-            setShowServerErrorDialog(false);
+            setServerErrorCode(null);
             window.location.reload();
           }} />}
     </div>
